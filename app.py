@@ -30,6 +30,7 @@ from src.form_processor import (
     export_records_json,
 )
 from src.inference import HandwritingRecognizer
+from src.sequence_ocr import CursiveLineOCR
 
 
 st.set_page_config(
@@ -236,6 +237,12 @@ def load_recognizer() -> HandwritingRecognizer:
     )
 
 
+@st.cache_resource
+def load_sequence_ocr() -> CursiveLineOCR:
+    """Cache TrOCR wrapper lazily so weights are never reloaded on every rerun."""
+    return CursiveLineOCR(auto_load=False)
+
+
 def ensure_sample_forms() -> Dict[str, Path]:
     """Generate default blank and synthetic noisy sample forms on first launch."""
     ensure_project_dirs()
@@ -331,10 +338,16 @@ def render_top_header(recognizer: HandwritingRecognizer) -> tuple[str, FormPipel
                 split_touching = st.toggle("Split Touching Characters", value=True)
                 merge_broken = st.toggle("Merge Broken Marks", value=True)
                 prefer_digit = st.toggle("DigitCNN for Numbers", value=True)
+                use_cursive_ocr = st.toggle(
+                    "Cursive OCR (TrOCR)",
+                    value=False,
+                    help="Uses extra memory (~500 MB+). Keep off on Streamlit free tier.",
+                )
                 uppercase_alpha = st.toggle("Force Uppercase Text", value=False)
 
                 if st.button("Reload Models", width="stretch"):
                     load_recognizer.clear()
+                    load_sequence_ocr.clear()
                     st.rerun()
 
     st.markdown("<div style='height: 0.65rem;'></div>", unsafe_allow_html=True)
@@ -359,6 +372,7 @@ def render_top_header(recognizer: HandwritingRecognizer) -> tuple[str, FormPipel
         preprocessing=prep_cfg,
         segmentation=seg_cfg,
         prefer_digit_model=prefer_digit,
+        use_cursive_ocr=use_cursive_ocr,
     )
     return mode or "Form Scanner", cfg, uppercase_alpha
 
@@ -456,6 +470,7 @@ def render_form_scanner_mode(
                     "Sample: Tilted & Shadow",
                     "Sample: Noisy",
                     "Upload Image",
+                    "Scan with Camera",
                 ],
                 index=0,
                 label_visibility="collapsed",
@@ -473,6 +488,14 @@ def render_form_scanner_mode(
                 gt_path = img_path.with_name(f"{key}_ground_truth.json")
                 if gt_path.exists():
                     ground_truth = json.loads(gt_path.read_text(encoding="utf-8"))
+            elif source_choice == "Scan with Camera":
+                captured = st.camera_input(
+                    "Capture form with camera",
+                    key="form_camera_v1",
+                    label_visibility="collapsed",
+                )
+                if captured is not None:
+                    image = decode_uploaded_image(captured)
             else:
                 uploaded = st.file_uploader(
                     "Upload filled form (PNG / JPG)",
@@ -569,12 +592,26 @@ def render_freeform_mode(processor: FormProcessor, uppercase_alpha: bool) -> Non
     with col_inspector:
         with st.container(border=True):
             st.markdown('<div class="inspector-label">Input Image</div>', unsafe_allow_html=True)
-            uploaded = st.file_uploader(
-                "Upload handwritten digits or block letters",
-                type=["png", "jpg", "jpeg"],
-                key="freeform_upload_v3",
+            input_method = st.segmented_control(
+                "Input Method",
+                options=["Upload", "Scan (Camera)"],
+                default="Upload",
+                key="freeform_input_method",
                 label_visibility="collapsed",
             )
+            if input_method == "Scan (Camera)":
+                uploaded = st.camera_input(
+                    "Capture handwritten text or digits",
+                    key="freeform_camera_v1",
+                    label_visibility="collapsed",
+                )
+            else:
+                uploaded = st.file_uploader(
+                    "Upload handwritten digits or block letters",
+                    type=["png", "jpg", "jpeg"],
+                    key="freeform_upload_v3",
+                    label_visibility="collapsed",
+                )
 
             st.markdown('<div class="inspector-label">Character Domain</div>', unsafe_allow_html=True)
             domain = st.segmented_control(
@@ -718,8 +755,13 @@ def main() -> None:
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
     samples = ensure_sample_forms()
     recognizer = load_recognizer()
+    sequence_ocr = load_sequence_ocr()
     mode, pipeline_cfg, uppercase_alpha = render_top_header(recognizer)
-    processor = FormProcessor(recognizer=recognizer, config=pipeline_cfg)
+    processor = FormProcessor(
+        recognizer=recognizer,
+        sequence_ocr=sequence_ocr,
+        config=pipeline_cfg,
+    )
 
     if mode == "Text & Line":
         render_freeform_mode(processor, uppercase_alpha)

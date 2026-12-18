@@ -459,5 +459,7 @@ web_app = Starlette(debug=False, routes=routes)
 
 
 if __name__ == "__main__":
-    print("Starting Document Scan UI at http://127.0.0.1:8000")
-    uvicorn.run(web_app, host="127.0.0.1", port=8000, log_level="info")
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "8000"))
+    print(f"Starting Document Scan UI at http://{host}:{port}")
+    uvicorn.run(web_app, host=host, port=port, log_level="info")

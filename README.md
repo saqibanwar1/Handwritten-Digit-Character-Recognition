@@ -8,10 +8,10 @@ An end-to-end computer vision and deep learning system that cleans scanned handw
 
 | Field | Details |
 | :--- | :--- |
-| **Name of the Candidate** | SHOMBHUNATH KARAN |
-| **Student Code** | `BWU/BCA/23/734` |
-| **Registration Number** | `23013001548 of 2023-2024` |
-| **Roll Number** | `23010346688` |
+| **Name of the Candidate** | Mohammad Saqib Anwar |
+| **Student Code** | `BWU/BCA/23/757` |
+| **Registration Number** | `23013001568 of 2023-2024` |
+| **Roll Number** | `23010346708` |
 | **Programme** | Bachelor of Computer Applications (Honours) |
 | **Semester** | `7th` |
 

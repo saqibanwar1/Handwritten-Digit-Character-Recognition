@@ -1,0 +1,29 @@
+# Version control & local environments
+.git/
+.gitignore
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Raw datasets & archives
+data/raw/
+*.zip
+
+# Non-runtime directories & alternate configs
+notebooks/
+tests/
+deploy/
+public/
+blueprints/
+scripts/
+.streamlit/
+app.py
+start.ps1
+pytest.ini
+firebase.json
+README.md
